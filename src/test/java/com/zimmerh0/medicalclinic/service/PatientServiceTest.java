@@ -3,6 +3,7 @@ package com.zimmerh0.medicalclinic.service;
 import com.zimmerh0.medicalclinic.dto.patient.ChangePasswordCommand;
 import com.zimmerh0.medicalclinic.dto.patient.CreatePatientDto;
 import com.zimmerh0.medicalclinic.dto.patient.UpdatePatientDto;
+import com.zimmerh0.medicalclinic.exception.MedicalClinicException;
 import com.zimmerh0.medicalclinic.exception.PatientAlreadyExistsException;
 import com.zimmerh0.medicalclinic.exception.PatientNotFoundException;
 import com.zimmerh0.medicalclinic.exception.UserNotFoundException;
@@ -10,15 +11,16 @@ import com.zimmerh0.medicalclinic.patient.Patient;
 import com.zimmerh0.medicalclinic.repository.PatientRepository;
 import com.zimmerh0.medicalclinic.repository.UserRepository;
 import com.zimmerh0.medicalclinic.user.User;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -191,13 +193,10 @@ public class PatientServiceTest {
         when(patientRepository.findByUser_Email(user.getEmail())).thenReturn(Optional.of(patient));
 
         //when
-        ChangePasswordResult result = patientService.changePassword(user.getEmail(), command);
+        patientService.changePassword(user.getEmail(), command);
 
         //then
-        assertAll(
-                () -> assertEquals(ChangePasswordResult.CHANGED, result),
-                () -> assertEquals("newPassword", user.getPassword())
-        );
+        assertEquals("newPassword", user.getPassword());
         verify(userRepository).save(user);
     }
 
@@ -210,28 +209,31 @@ public class PatientServiceTest {
         when(patientRepository.findByUser_Email(user.getEmail())).thenReturn(Optional.of(patient));
 
         //when
-        ChangePasswordResult result = patientService.changePassword(user.getEmail(), command);
+        MedicalClinicException exception = assertThrows(MedicalClinicException.class,
+                () -> patientService.changePassword(user.getEmail(), command));
 
         //then
         assertAll(
-                () -> assertEquals(ChangePasswordResult.WRONG_PASSWORD, result),
+                () -> assertEquals(HttpStatus.BAD_REQUEST, exception.getStatus()),
+                () -> assertEquals("Current password is incorrect", exception.getMessage()),
                 () -> assertEquals("123", user.getPassword())
         );
         verifyNoInteractions(userRepository);
     }
 
     @Test
-    void changePassword_PatientMissing_ReturnsPatientNotFound() {
+    void changePassword_PatientMissing_ThrowsException() {
         //given
         String email = "missing@mail.com";
         ChangePasswordCommand command = new ChangePasswordCommand("123", "newPassword");
         when(patientRepository.findByUser_Email(email)).thenReturn(Optional.empty());
 
         //when
-        ChangePasswordResult result = patientService.changePassword(email, command);
+        PatientNotFoundException exception = assertThrows(PatientNotFoundException.class,
+                () -> patientService.changePassword(email, command));
 
         //then
-        assertEquals(ChangePasswordResult.PATIENT_NOT_FOUND, result);
+        assertEquals("Patient not found: " + email, exception.getMessage());
         verifyNoInteractions(userRepository);
     }
 

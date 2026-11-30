@@ -1,6 +1,7 @@
 package com.zimmerh0.medicalclinic.service;
 
-import com.zimmerh0.medicalclinic.dto.user.UserRequest;
+import com.zimmerh0.medicalclinic.dto.user.CreateUserCommand;
+import com.zimmerh0.medicalclinic.dto.user.UpdateUserCommand;
 import com.zimmerh0.medicalclinic.exception.UserAlreadyExistsException;
 import com.zimmerh0.medicalclinic.exception.UserNotFoundException;
 import com.zimmerh0.medicalclinic.repository.DoctorRepository;
@@ -33,33 +34,28 @@ public class UserService {
     }
 
     @Transactional
-    public User addUser(UserRequest request) {
-        validateEmailAvailable(request.email());
-
-        User user = new User(request.email(), request.password());
+    public User addUser(CreateUserCommand command) {
+        validateEmailAvailable(command.email());
+        User user = new User(command.email(), command.password());
         return userRepository.save(user);
     }
 
     @Transactional
-    public User updateUserById(Long id, UserRequest request) {
+    public User updateUserById(Long id, UpdateUserCommand command) {
         User user = getUserById(id);
-
-        if (!user.getEmail().equals(request.email())) {
-            validateEmailAvailable(request.email());
+        if (!user.getEmail().equals(command.email())) {
+            validateEmailAvailable(command.email());
         }
-
-        user.update(request);
+        user.update(command);
         return userRepository.save(user);
     }
 
     @Transactional
     public void deleteUserById(Long id) {
         User user = getUserById(id);
-
         if (patientRepository.existsByUser_Id(id) || doctorRepository.existsByUserId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "User has a patient or doctor profile");
         }
-
         userRepository.delete(user);
     }
 

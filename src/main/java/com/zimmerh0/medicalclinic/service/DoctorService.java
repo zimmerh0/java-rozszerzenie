@@ -36,11 +36,9 @@ public class DoctorService {
     public Doctor addDoctor(CreateDoctorDto dto) {
         User user = userRepository.findById(dto.userId())
                 .orElseThrow(() -> new UserNotFoundException(dto.userId()));
-
         if (doctorRepository.existsByUserId(user.getId())) {
             throw new DoctorAlreadyExistsException(user.getId());
         }
-
         return doctorRepository.save(Doctor.from(dto, user));
     }
 
@@ -48,7 +46,6 @@ public class DoctorService {
     public void assignFacility(Long doctorId, Long facilityId) {
         Doctor doctor = getDoctorById(doctorId);
         Facility facility = facilityService.getFacilityById(facilityId);
-
         doctor.addFacility(facility);
         doctorRepository.save(doctor);
     }

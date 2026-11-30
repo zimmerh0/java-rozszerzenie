@@ -1,6 +1,6 @@
 package com.zimmerh0.medicalclinic.service;
 
-import com.zimmerh0.medicalclinic.dto.user.UserRequest;
+import com.zimmerh0.medicalclinic.dto.user.UpdateUserCommand;
 import com.zimmerh0.medicalclinic.exception.UserNotFoundException;
 import com.zimmerh0.medicalclinic.repository.DoctorRepository;
 import com.zimmerh0.medicalclinic.repository.PatientRepository;
@@ -77,12 +77,12 @@ public class UserServiceTest {
     void updateUserById_UserMissing_ThrowsException() {
         //given
         Long id = 1L;
-        UserRequest request = new UserRequest("anna@mail.com", "newPassword");
+        UpdateUserCommand command = new UpdateUserCommand("anna@mail.com", "newPassword");
         when(userRepository.findById(id)).thenReturn(Optional.empty());
 
         //when
         UserNotFoundException exception = assertThrows(UserNotFoundException.class,
-                () -> userService.updateUserById(id, request));
+                () -> userService.updateUserById(id, command));
 
         //then
         assertEquals("User not found: " + id, exception.getMessage());

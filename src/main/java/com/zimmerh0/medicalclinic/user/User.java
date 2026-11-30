@@ -1,6 +1,6 @@
 package com.zimmerh0.medicalclinic.user;
 
-import com.zimmerh0.medicalclinic.dto.user.UserRequest;
+import com.zimmerh0.medicalclinic.dto.user.UpdateUserCommand;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -20,10 +20,11 @@ public class User {
     @NonNull
     private String password;
 
-    public void update(UserRequest request) {
-        email = request.email();
-        password = request.password();
+    public void update(UpdateUserCommand command) {
+        email = command.email();
+        password = command.password();
     }
+
     public void changePassword(String newPassword) {
         password = newPassword;
     }

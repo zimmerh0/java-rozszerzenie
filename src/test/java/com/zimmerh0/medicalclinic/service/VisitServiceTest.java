@@ -4,7 +4,7 @@ import com.zimmerh0.medicalclinic.doctor.Doctor;
 import com.zimmerh0.medicalclinic.dto.doctor.CreateDoctorDto;
 import com.zimmerh0.medicalclinic.dto.facility.CreateFacilityDto;
 import com.zimmerh0.medicalclinic.dto.visit.BookVisitDto;
-import com.zimmerh0.medicalclinic.dto.visit.CreateVisitDto;
+import com.zimmerh0.medicalclinic.dto.visit.CreateVisitCommand;
 import com.zimmerh0.medicalclinic.exception.DoctorNotFoundException;
 import com.zimmerh0.medicalclinic.exception.FacilityNotFoundException;
 import com.zimmerh0.medicalclinic.facility.Facility;
@@ -51,15 +51,15 @@ public class VisitServiceTest {
     void addVisit_DoctorMissing_ThrowsException() {
         //given
         LocalDateTime startDate = LocalDate.now().plusDays(1).atTime(10, 0);
-        CreateVisitDto dto = new CreateVisitDto(1L, 2L, startDate, startDate.plusMinutes(45));
-        when(doctorRepository.findById(dto.doctorId())).thenReturn(Optional.empty());
+        CreateVisitCommand command = new CreateVisitCommand(1L, 2L, startDate, startDate.plusMinutes(45));
+        when(doctorRepository.findById(command.doctorId())).thenReturn(Optional.empty());
 
         //when
         DoctorNotFoundException exception = assertThrows(DoctorNotFoundException.class,
-                () -> visitService.addVisit(dto));
+                () -> visitService.addVisit(command));
 
         //then
-        assertEquals("Doctor not found: " + dto.doctorId(), exception.getMessage());
+        assertEquals("Doctor not found: " + command.doctorId(), exception.getMessage());
         verifyNoInteractions(visitRepository, facilityService);
     }
 
@@ -67,19 +67,19 @@ public class VisitServiceTest {
     void addVisit_FacilityMissing_ThrowsException() {
         //given
         LocalDateTime startDate = LocalDate.now().plusDays(1).atTime(10, 0);
-        CreateVisitDto dto = new CreateVisitDto(1L, 2L, startDate, startDate.plusMinutes(45));
+        CreateVisitCommand command = new CreateVisitCommand(1L, 2L, startDate, startDate.plusMinutes(45));
         Doctor doctor = Doctor.from(new CreateDoctorDto(1L, "Jan", "Nowak", "Kardiolog"),
                 new User("jan@mail.com", "123"));
-        when(doctorRepository.findById(dto.doctorId())).thenReturn(Optional.of(doctor));
-        when(facilityService.getFacilityById(dto.facilityId()))
-                .thenThrow(new FacilityNotFoundException(dto.facilityId()));
+        when(doctorRepository.findById(command.doctorId())).thenReturn(Optional.of(doctor));
+        when(facilityService.getFacilityById(command.facilityId()))
+                .thenThrow(new FacilityNotFoundException(command.facilityId()));
 
         //when
         FacilityNotFoundException exception = assertThrows(FacilityNotFoundException.class,
-                () -> visitService.addVisit(dto));
+                () -> visitService.addVisit(command));
 
         //then
-        assertEquals("Facility not found: " + dto.facilityId(), exception.getMessage());
+        assertEquals("Facility not found: " + command.facilityId(), exception.getMessage());
         verifyNoInteractions(visitRepository);
     }
 

@@ -3,9 +3,11 @@ package com.zimmerh0.medicalclinic.controller;
 import com.zimmerh0.medicalclinic.dto.PageDto;
 import com.zimmerh0.medicalclinic.dto.user.UserDto;
 import com.zimmerh0.medicalclinic.dto.user.UserMapper;
-import com.zimmerh0.medicalclinic.dto.user.UserRequest;
+import com.zimmerh0.medicalclinic.dto.user.CreateUserCommand;
+import com.zimmerh0.medicalclinic.dto.user.UpdateUserCommand;
 import com.zimmerh0.medicalclinic.service.UserService;
 import com.zimmerh0.medicalclinic.user.User;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -27,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "Uzytkownicy", description = "Zarzadzanie kontami uzytkownikow")
+@Tag(name = "Users", description = "Manage user accounts")
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
@@ -36,6 +38,7 @@ public class UserController {
     private final UserService userService;
     private final UserMapper userMapper;
 
+    @Operation(summary = "Get a page of users")
     @GetMapping
     public PageDto<UserDto> getUsers(
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
@@ -44,36 +47,34 @@ public class UserController {
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").ascending());
         Page<UserDto> result = userService.getAllUsers(pageable)
                 .map(userMapper::toDto);
-        return new PageDto<>(
-                result.getContent(),
-                result.getNumber(),
-                result.getSize(),
-                result.getTotalElements(),
-                result.getTotalPages()
-        );
+        return PageDto.from(result);
     }
 
+    @Operation(summary = "Get a user by ID")
     @GetMapping("/{id}")
     public UserDto getUser(@PathVariable Long id) {
         User user = userService.getUserById(id);
         return userMapper.toDto(user);
     }
 
+    @Operation(summary = "Create a user")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserDto createUser(@Valid @RequestBody UserRequest request) {
-        User user = userService.addUser(request);
+    public UserDto createUser(@Valid @RequestBody CreateUserCommand command) {
+        User user = userService.addUser(command);
         return userMapper.toDto(user);
     }
 
+    @Operation(summary = "Update user details")
     @PutMapping("/{id}")
     public UserDto updateUser(
             @PathVariable Long id,
-            @Valid @RequestBody UserRequest request) {
-        User user = userService.updateUserById(id, request);
+            @Valid @RequestBody UpdateUserCommand command) {
+        User user = userService.updateUserById(id, command);
         return userMapper.toDto(user);
     }
 
+    @Operation(summary = "Delete a user")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteUser(@PathVariable Long id) {

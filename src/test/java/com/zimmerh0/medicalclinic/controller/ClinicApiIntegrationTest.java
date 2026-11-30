@@ -1,17 +1,30 @@
 package com.zimmerh0.medicalclinic.controller;
 
+import com.zimmerh0.medicalclinic.dto.doctor.CreateDoctorDto;
+import com.zimmerh0.medicalclinic.dto.facility.CreateFacilityDto;
+import com.zimmerh0.medicalclinic.dto.patient.ChangePasswordCommand;
+import com.zimmerh0.medicalclinic.dto.patient.CreatePatientDto;
+import com.zimmerh0.medicalclinic.dto.user.CreateUserCommand;
+import com.zimmerh0.medicalclinic.dto.user.UpdateUserCommand;
+import com.zimmerh0.medicalclinic.dto.visit.BookVisitDto;
+import com.zimmerh0.medicalclinic.dto.visit.CreateVisitCommand;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -21,7 +34,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@Sql({"/sql/reset.sql", "/sql/clinic-api.sql"})
 class ClinicApiIntegrationTest {
+
+    private static final long USER_ID = 101L;
+    private static final long DOCTOR_ID = 201L;
+    private static final long SECOND_DOCTOR_ID = 202L;
+    private static final long PATIENT_ID = 301L;
+    private static final long FACILITY_ID = 401L;
+    private static final long SECOND_FACILITY_ID = 402L;
+    private static final long AVAILABLE_VISIT_ID = 501L;
+    private static final long BOOKED_VISIT_ID = 502L;
+    private static final long PAST_VISIT_ID = 503L;
+    private static final long MISSING_ID = 999L;
+    private static final LocalDateTime START = LocalDateTime.of(2099, 1, 1, 10, 0);
 
     @Autowired
     private MockMvc mockMvc;
@@ -33,99 +59,193 @@ class ClinicApiIntegrationTest {
     private EntityManager entityManager;
 
     @Test
-    void userCrudPreservesStatusesAndEmailUniqueness() throws Exception {
-        long userId = createUser("anna@mail.com");
-        createUser("other@mail.com");
-
-        mockMvc.perform(get("/api/users/{id}", userId))
+    void getUser_ExistingUser_ReturnsUserWithoutPassword() throws Exception {
+        mockMvc.perform(get("/api/users/{id}", USER_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("anna@mail.com"))
                 .andExpect(jsonPath("$.password").doesNotExist());
+    }
 
-        mockMvc.perform(put("/api/users/{id}", userId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"anna@mail.com","password":"changed"}
-                                """))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(put("/api/users/{id}", userId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"other@mail.com","password":"changed"}
-                                """))
-                .andExpect(status().isConflict());
-
-        mockMvc.perform(put("/api/users/{id}", userId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"new@mail.com","password":"changed"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("new@mail.com"));
-
-        mockMvc.perform(post("/api/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"other@mail.com","password":"123"}
-                                """))
-                .andExpect(status().isConflict());
-
-        mockMvc.perform(delete("/api/users/{id}", userId))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/users/{id}", userId))
+    @Test
+    void getUser_MissingUser_ReturnsNotFound() throws Exception {
+        mockMvc.perform(get("/api/users/{id}", MISSING_ID))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void doctorCreatesVisitAndPatientBooksIt() throws Exception {
-        long doctorUserId = createUser("doctor@mail.com");
-        long doctorId = createDoctor(doctorUserId);
-        long facilityId = createFacility("Clinic");
-        long secondFacilityId = createFacility("Second clinic");
-        long patientUserId = createUser("patient@mail.com");
-        createPatient(patientUserId);
-        long patientId = jdbcTemplate.queryForObject(
-                "select id from patients where user_id = ?", Long.class, patientUserId);
+    void createUser_ValidRequest_SavesUser() throws Exception {
+        CreateUserCommand command = new CreateUserCommand("new@mail.com", "123");
+        mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value(command.email()))
+                .andExpect(jsonPath("$.password").doesNotExist());
+        entityManager.flush();
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from users where email = ?", Integer.class, command.email()));
+    }
 
-        mockMvc.perform(put("/api/doctors/{doctorId}/facilities/{facilityId}", doctorId, facilityId))
-                .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/doctors/{id}", doctorId))
+    @Test
+    void createUser_DuplicateEmail_ReturnsConflict() throws Exception {
+        CreateUserCommand command = new CreateUserCommand("other@mail.com", "123");
+        mockMvc.perform(post("/api/users").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void updateUser_UnchangedEmail_UpdatesPassword() throws Exception {
+        UpdateUserCommand command = new UpdateUserCommand("anna@mail.com", "changed");
+        mockMvc.perform(put("/api/users/{id}", USER_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        assertEquals(command.password(), jdbcTemplate.queryForObject(
+                "select password from users where id = ?", String.class, USER_ID));
+    }
+
+    @Test
+    void updateUser_AvailableEmail_UpdatesEmail() throws Exception {
+        UpdateUserCommand command = new UpdateUserCommand("new@mail.com", "changed");
+        mockMvc.perform(put("/api/users/{id}", USER_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.facilities[0].id").value(facilityId));
-        mockMvc.perform(get("/api/facilities/{id}", facilityId))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Clinic"));
+                .andExpect(jsonPath("$.email").value(command.email()));
+        entityManager.flush();
+        assertEquals(command.email(), jdbcTemplate.queryForObject(
+                "select email from users where id = ?", String.class, USER_ID));
+    }
 
-        String visitBody = visitBody(doctorId, facilityId, "2099-01-01T10:00:00", "2099-01-01T10:45:00");
-        long visitId = create("/api/visits", visitBody);
-        assertEquals(0, jdbcTemplate.queryForObject(
-                "select count(*) from visits where id = ? and patient_id is not null", Integer.class, visitId));
+    @Test
+    void updateUser_DuplicateEmail_ReturnsConflictAndKeepsOriginalData() throws Exception {
+        UpdateUserCommand command = new UpdateUserCommand("other@mail.com", "changed");
+        mockMvc.perform(put("/api/users/{id}", USER_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isConflict());
+        assertEquals("anna@mail.com", jdbcTemplate.queryForObject(
+                "select email from users where id = ?", String.class, USER_ID));
+    }
 
-        mockMvc.perform(put("/api/visits/{visitId}/book", visitId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"patientId\":" + patientId + "}"))
+    @Test
+    void deleteUser_NoProfile_RemovesUser() throws Exception {
+        mockMvc.perform(delete("/api/users/{id}", USER_ID))
                 .andExpect(status().isNoContent());
         entityManager.flush();
-        assertEquals(patientId, jdbcTemplate.queryForObject(
-                "select patient_id from visits where id = ?", Long.class, visitId));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "select count(*) from users where id = ?", Integer.class, USER_ID));
+    }
 
-        mockMvc.perform(put("/api/visits/{visitId}/book", visitId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"patientId\":" + patientId + "}"))
+    @ParameterizedTest
+    @ValueSource(longs = {103L, 104L})
+    void deleteUser_DoctorOrPatientProfile_ReturnsConflict(long userId) throws Exception {
+        mockMvc.perform(delete("/api/users/{id}", userId))
                 .andExpect(status().isConflict());
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from users where id = ?", Integer.class, userId));
+    }
 
-        mockMvc.perform(post("/api/visits")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(visitBody(doctorId, secondFacilityId, "2099-01-01T10:15:00", "2099-01-01T11:00:00")))
-                .andExpect(status().isConflict());
+    @Test
+    void createDoctor_ExistingUser_SavesDoctor() throws Exception {
+        CreateDoctorDto dto = new CreateDoctorDto(106L, "John", "Smith", "Dentist");
+        mockMvc.perform(post("/api/doctors").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("unassigned@mail.com"));
+        entityManager.flush();
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from doctors where user_id = ?", Integer.class, dto.userId()));
+    }
 
-        create("/api/visits", visitBody(doctorId, facilityId, "2099-01-01T10:45:00", "2099-01-01T11:00:00"));
+    @Test
+    void createPatient_ExistingUser_SavesPatient() throws Exception {
+        CreatePatientDto dto = new CreatePatientDto(106L, "NEW123", "Anne", "Smith",
+                "123456789", LocalDate.of(2000, 1, 2));
+        mockMvc.perform(post("/api/patients").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.email").value("unassigned@mail.com"));
+        entityManager.flush();
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from patients where user_id = ?", Integer.class, dto.userId()));
+    }
 
-        mockMvc.perform(delete("/api/users/{id}", patientUserId))
+    @Test
+    void createFacility_ValidRequest_SavesFacility() throws Exception {
+        CreateFacilityDto dto = new CreateFacilityDto("New clinic", "Warsaw", "00-001", "Test Street", "3");
+        mockMvc.perform(post("/api/facilities").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value(dto.name()));
+        entityManager.flush();
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from facilities where name = ?", Integer.class, dto.name()));
+    }
+
+    @Test
+    void assignFacility_ExistingDoctorAndFacility_SavesRelation() throws Exception {
+        mockMvc.perform(put("/api/doctors/{doctorId}/facilities/{facilityId}", DOCTOR_ID, SECOND_FACILITY_ID))
+                .andExpect(status().isNoContent());
+        entityManager.flush();
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from doctor_facilities where doctor_id = ? and facility_id = ?",
+                Integer.class, DOCTOR_ID, SECOND_FACILITY_ID));
+    }
+
+    @Test
+    void getDoctor_AssignedFacility_ReturnsFacility() throws Exception {
+        mockMvc.perform(get("/api/doctors/{id}", DOCTOR_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.facilities[0].id").value(FACILITY_ID));
+    }
+
+    @Test
+    void getFacility_ExistingFacility_ReturnsFacility() throws Exception {
+        mockMvc.perform(get("/api/facilities/{id}", FACILITY_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Clinic"));
+    }
+
+    @Test
+    void createVisit_AvailableTime_CreatesUnbookedVisit() throws Exception {
+        CreateVisitCommand command = new CreateVisitCommand(DOCTOR_ID, FACILITY_ID, START.plusHours(2), START.plusHours(3));
+        String response = mockMvc.perform(post("/api/visits").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.doctorId").value(DOCTOR_ID))
+                .andReturn().getResponse().getContentAsString();
+        long visitId = objectMapper.readTree(response).path("id").asLong();
+        entityManager.flush();
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from visits where id = ? and patient_id is null", Integer.class, visitId));
+    }
+
+    @Test
+    void createVisit_OverlappingTimeInAnotherFacility_ReturnsConflict() throws Exception {
+        CreateVisitCommand command = new CreateVisitCommand(DOCTOR_ID, SECOND_FACILITY_ID, START.plusMinutes(15), START.plusHours(1));
+        mockMvc.perform(post("/api/visits").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
                 .andExpect(status().isConflict());
-        mockMvc.perform(delete("/api/users/{id}", doctorUserId))
-                .andExpect(status().isConflict());
+        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from visits", Integer.class));
+    }
+
+    @Test
+    void createVisit_StartAtPreviousVisitEnd_CreatesVisit() throws Exception {
+        CreateVisitCommand command = new CreateVisitCommand(DOCTOR_ID, FACILITY_ID, START.plusMinutes(45), START.plusHours(1));
+        mockMvc.perform(post("/api/visits").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void createVisit_DifferentDoctorAtSameTime_CreatesVisit() throws Exception {
+        CreateVisitCommand command = new CreateVisitCommand(SECOND_DOCTOR_ID, FACILITY_ID, START, START.plusMinutes(45));
+        mockMvc.perform(post("/api/visits").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.doctorId").value(SECOND_DOCTOR_ID));
+        entityManager.flush();
+        assertEquals(2, jdbcTemplate.queryForObject(
+                "select count(*) from visits where start_date = ?", Integer.class, START));
     }
 
     @ParameterizedTest
@@ -138,93 +258,99 @@ class ClinicApiIntegrationTest {
             "2099-01-01T10:00:01, 2099-01-01T10:45:00",
             "2099-01-01T10:00:00, 2099-01-01T10:45:00.000000001"
     })
-    void invalidVisitDatesAreStillRejectedByService(String startDate, String endDate) throws Exception {
-        long doctorId = createDoctor(createUser("doctor@mail.com"));
-        long facilityId = createFacility("Clinic");
-
-        mockMvc.perform(post("/api/visits")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(visitBody(doctorId, facilityId, startDate, endDate)))
+    void createVisit_InvalidDates_ReturnsBadRequest(String startDate, String endDate) throws Exception {
+        CreateVisitCommand command = new CreateVisitCommand(DOCTOR_ID, FACILITY_ID,
+                LocalDateTime.parse(startDate), LocalDateTime.parse(endDate));
+        mockMvc.perform(post("/api/visits").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
                 .andExpect(status().isBadRequest());
-        assertEquals(0, jdbcTemplate.queryForObject("select count(*) from visits", Integer.class));
+        assertEquals(3, jdbcTemplate.queryForObject("select count(*) from visits", Integer.class));
     }
 
     @Test
-    void deletingPatientReturnsNoContentAndKeepsUser() throws Exception {
-        long userId = createUser("patient@mail.com");
-        createPatient(userId);
-
-        mockMvc.perform(delete("/api/patients/patient@mail.com"))
+    void bookVisit_AvailableVisit_AssignsPatient() throws Exception {
+        BookVisitDto dto = new BookVisitDto(PATIENT_ID);
+        mockMvc.perform(put("/api/visits/{visitId}/book", AVAILABLE_VISIT_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(get("/api/patients/patient@mail.com"))
+        entityManager.flush();
+        assertEquals(PATIENT_ID, jdbcTemplate.queryForObject(
+                "select patient_id from visits where id = ?", Long.class, AVAILABLE_VISIT_ID));
+    }
+
+    @Test
+    void bookVisit_AlreadyBooked_ReturnsConflict() throws Exception {
+        BookVisitDto dto = new BookVisitDto(PATIENT_ID);
+        mockMvc.perform(put("/api/visits/{visitId}/book", BOOKED_VISIT_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void bookVisit_PastVisit_ReturnsBadRequest() throws Exception {
+        BookVisitDto dto = new BookVisitDto(PATIENT_ID);
+        mockMvc.perform(put("/api/visits/{visitId}/book", PAST_VISIT_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void bookVisit_MissingVisit_ReturnsNotFound() throws Exception {
+        BookVisitDto dto = new BookVisitDto(PATIENT_ID);
+        mockMvc.perform(put("/api/visits/{visitId}/book", MISSING_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(get("/api/users/{id}", userId))
-                .andExpect(status().isOk());
     }
 
     @Test
-    void createVisit_DifferentDoctorsAtSameTime_BothVisitsCreated() throws Exception {
-        //given
-        long firstDoctorId = createDoctor(createUser("first.doctor@mail.com"));
-        long secondDoctorId = createDoctor(createUser("second.doctor@mail.com"));
-        long facilityId = createFacility("Clinic");
-        mockMvc.perform(put("/api/doctors/{doctorId}/facilities/{facilityId}", firstDoctorId, facilityId))
+    void bookVisit_MissingPatient_ReturnsNotFoundAndKeepsVisitAvailable() throws Exception {
+        BookVisitDto dto = new BookVisitDto(MISSING_ID);
+        mockMvc.perform(put("/api/visits/{visitId}/book", AVAILABLE_VISIT_ID).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isNotFound());
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from visits where id = ? and patient_id is null", Integer.class, AVAILABLE_VISIT_ID));
+    }
+
+    @Test
+    void deletePatient_ExistingPatient_RemovesProfileAndKeepsUser() throws Exception {
+        mockMvc.perform(delete("/api/patients/{email}", "removable@mail.com"))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(put("/api/doctors/{doctorId}/facilities/{facilityId}", secondDoctorId, facilityId))
+        entityManager.flush();
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "select count(*) from patients where id = ?", Integer.class, 302L));
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "select count(*) from users where id = ?", Integer.class, 107L));
+    }
+
+    @Test
+    void changePassword_CorrectPassword_UpdatesUserPassword() throws Exception {
+        ChangePasswordCommand command = new ChangePasswordCommand("123", "changed");
+        mockMvc.perform(put("/api/patients/{email}/password", "patient@mail.com").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
                 .andExpect(status().isNoContent());
-        String startDate = "2099-01-01T10:00:00";
-        String endDate = "2099-01-01T10:45:00";
-
-        //when
-        long firstVisitId = create("/api/visits", visitBody(firstDoctorId, facilityId, startDate, endDate));
-        long secondVisitId = create("/api/visits", visitBody(secondDoctorId, facilityId, startDate, endDate));
-
-        //then
-        assertEquals(2, jdbcTemplate.queryForObject(
-                "select count(*) from visits where facility_id = ?", Integer.class, facilityId));
-        assertEquals(firstDoctorId, jdbcTemplate.queryForObject(
-                "select doctor_id from visits where id = ?", Long.class, firstVisitId));
-        assertEquals(secondDoctorId, jdbcTemplate.queryForObject(
-                "select doctor_id from visits where id = ?", Long.class, secondVisitId));
+        entityManager.flush();
+        assertEquals(command.newPassword(), jdbcTemplate.queryForObject(
+                "select password from users where id = ?", String.class, 104L));
     }
 
-    private long createUser(String email) throws Exception {
-        return create("/api/users", "{\"email\":\"" + email + "\",\"password\":\"123\"}");
+    @Test
+    void changePassword_WrongPassword_ReturnsBadRequestAndKeepsPassword() throws Exception {
+        ChangePasswordCommand command = new ChangePasswordCommand("wrong", "changed");
+        mockMvc.perform(put("/api/patients/{email}/password", "patient@mail.com").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Current password is incorrect"));
+        assertEquals("123", jdbcTemplate.queryForObject(
+                "select password from users where id = ?", String.class, 104L));
     }
 
-    private long createDoctor(long userId) throws Exception {
-        return create("/api/doctors", """
-                {"userId":%d,"firstName":"Jan","lastName":"Nowak","specialization":"Dentist"}
-                """.formatted(userId));
-    }
-
-    private long createFacility(String name) throws Exception {
-        return create("/api/facilities", """
-                {"name":"%s","city":"Warsaw","postalCode":"00-001","street":"Test","buildingNumber":"1"}
-                """.formatted(name));
-    }
-
-    private void createPatient(long userId) throws Exception {
-        mockMvc.perform(post("/api/patients")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"userId":%d,"idCardNo":"ABC123","firstName":"Anna","lastName":"Nowak","phoneNumber":"123456789","birthday":"2000-01-02"}
-                                """.formatted(userId)))
-                .andExpect(status().isCreated());
-    }
-
-    private String visitBody(long doctorId, long facilityId, String startDate, String endDate) {
-        return """
-                {"doctorId":%d,"facilityId":%d,"startDate":"%s","endDate":"%s"}
-                """.formatted(doctorId, facilityId, startDate, endDate);
-    }
-
-    private long create(String path, String body) throws Exception {
-        String response = mockMvc.perform(post(path)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(response).path("id").asLong();
+    @Test
+    void changePassword_MissingPatient_ReturnsNotFound() throws Exception {
+        ChangePasswordCommand command = new ChangePasswordCommand("123", "changed");
+        mockMvc.perform(put("/api/patients/{email}/password", "missing@mail.com").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(command)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Patient not found: missing@mail.com"));
     }
 }

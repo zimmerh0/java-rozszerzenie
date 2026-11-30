@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Positive;
 
 import java.time.LocalDateTime;
 
-public record CreateVisitDto(
+public record CreateVisitCommand(
         @NotNull @Positive Long doctorId,
         @NotNull @Positive Long facilityId,
         @NotNull LocalDateTime startDate,

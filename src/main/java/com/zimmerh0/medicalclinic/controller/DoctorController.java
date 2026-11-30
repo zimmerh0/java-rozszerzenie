@@ -6,6 +6,7 @@ import com.zimmerh0.medicalclinic.dto.doctor.CreateDoctorDto;
 import com.zimmerh0.medicalclinic.dto.doctor.DoctorDto;
 import com.zimmerh0.medicalclinic.dto.doctor.DoctorMapper;
 import com.zimmerh0.medicalclinic.service.DoctorService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -19,7 +20,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-@Tag(name = "Doktorzy", description = "Zarzadzanie doktorami i przypisywanie placowek")
+@Tag(name = "Doctors", description = "Manage doctors and assign facilities")
 @RestController
 @RequestMapping("/api/doctors")
 @RequiredArgsConstructor
@@ -28,6 +29,7 @@ public class DoctorController {
     private final DoctorService doctorService;
     private final DoctorMapper doctorMapper;
 
+    @Operation(summary = "Get a page of doctors")
     @GetMapping
     public PageDto<DoctorDto> getDoctors(
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
@@ -36,29 +38,25 @@ public class DoctorController {
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").ascending());
         Page<DoctorDto> result = doctorService.getAllDoctors(pageable)
                 .map(doctorMapper::toDto);
-        return new PageDto<>(
-                result.getContent(),
-                result.getNumber(),
-                result.getSize(),
-                result.getTotalElements(),
-                result.getTotalPages()
-        );
+        return PageDto.from(result);
     }
 
+    @Operation(summary = "Get a doctor by ID")
     @GetMapping("/{id}")
     public DoctorDto getDoctor(@PathVariable Long id) {
         Doctor doctor = doctorService.getDoctorById(id);
         return doctorMapper.toDto(doctor);
     }
 
+    @Operation(summary = "Create a doctor linked to an existing user")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public DoctorDto createDoctor(
-            @Valid @RequestBody CreateDoctorDto dto) {
+    public DoctorDto createDoctor(@Valid @RequestBody CreateDoctorDto dto) {
         Doctor doctor = doctorService.addDoctor(dto);
         return doctorMapper.toDto(doctor);
     }
 
+    @Operation(summary = "Assign a facility to a doctor")
     @PutMapping("/{doctorId}/facilities/{facilityId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void assignFacility(

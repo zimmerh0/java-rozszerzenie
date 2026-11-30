@@ -31,7 +31,6 @@ public class FacilityService {
         if (facilityRepository.existsByName(dto.name())) {
             throw new FacilityAlreadyExistsException(dto.name());
         }
-
         return facilityRepository.save(Facility.from(dto));
     }
 }

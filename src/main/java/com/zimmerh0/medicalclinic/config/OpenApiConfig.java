@@ -9,8 +9,8 @@ import org.springframework.context.annotation.Configuration;
         info = @Info(
                 title = "MedicalClinic API",
                 version = "1.0",
-                description = "API przychodni do zarzadzania uzytkownikami, "
-                        + "pacjentami, doktorami, placowkami i wizytami"
+                description = "Clinic API for managing users, "
+                        + "patients, doctors, facilities and visits"
         )
 )
 public class OpenApiConfig {
