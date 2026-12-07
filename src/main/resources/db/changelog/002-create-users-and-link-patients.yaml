@@ -26,11 +26,15 @@ databaseChangeLog:
                   type: VARCHAR(255)
                   constraints:
                     nullable: false
-
-  - changeSet:
-      id: 003-add-patient-user-fk
-      author: zimmerh0
-      changes:
+        - addColumn:
+            tableName: patients
+            columns:
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    unique: true
         - addForeignKeyConstraint:
             baseTableName: patients
             baseColumnNames: user_id
