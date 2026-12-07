@@ -28,7 +28,7 @@ public class Facility {
     private String street;
     private String buildingNumber;
 
-    @ManyToMany(mappedBy = "facilities")
+    @ManyToMany(mappedBy = "facilities", fetch = FetchType.LAZY, cascade = {})
     private Set<Doctor> doctors = new HashSet<>();
 
     public static Facility from(CreateFacilityDto dto) {

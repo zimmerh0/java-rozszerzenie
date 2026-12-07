@@ -11,6 +11,7 @@ import com.zimmerh0.medicalclinic.repository.PatientRepository;
 import com.zimmerh0.medicalclinic.repository.VisitRepository;
 import com.zimmerh0.medicalclinic.visit.Visit;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class VisitService {
@@ -29,6 +31,7 @@ public class VisitService {
 
     @Transactional
     public Visit addVisit(CreateVisitCommand command) {
+        log.info("Creating visit for doctor {} in facility {}", command.doctorId(), command.facilityId());
         Doctor doctor = doctorRepository.findById(command.doctorId())
                 .orElseThrow(() -> new DoctorNotFoundException(command.doctorId()));
         Facility facility = facilityService.getFacilityById(command.facilityId());
@@ -40,6 +43,7 @@ public class VisitService {
 
     @Transactional
     public void bookVisit(Long visitId, BookVisitDto dto) {
+        log.info("Booking visit {} for patient {}", visitId, dto.patientId());
         Visit visit = visitRepository.findById(visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Visit not found"));
         validateVisitAvailableForBooking(visit);
@@ -60,6 +64,7 @@ public class VisitService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Visit is in the past");
         }
         if (visit.getPatient() != null) {
+            log.warn("Booking rejected: visit {} is already booked", visit.getId());
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Visit is already booked");
         }
     }

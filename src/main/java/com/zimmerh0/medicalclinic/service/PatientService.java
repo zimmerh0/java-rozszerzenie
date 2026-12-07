@@ -12,11 +12,13 @@ import com.zimmerh0.medicalclinic.repository.PatientRepository;
 import com.zimmerh0.medicalclinic.repository.UserRepository;
 import com.zimmerh0.medicalclinic.user.User;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PatientService {
@@ -25,16 +27,19 @@ public class PatientService {
     private final UserRepository userRepository;
 
     public Page<Patient> getAllPatients(Pageable pageable) {
+        log.debug("Fetching patients: {}", pageable);
         return patientRepository.findAll(pageable);
     }
 
     public Patient getPatientByEmail(String email) {
+        log.debug("Looking up patient by email");
         return patientRepository.findByUser_Email(email)
                 .orElseThrow(() -> new PatientNotFoundException(email));
     }
 
     @Transactional
     public Patient addPatient(CreatePatientDto dto) {
+        log.info("Creating patient profile for user {}", dto.userId());
         User user = userRepository.findById(dto.userId())
                 .orElseThrow(() -> new UserNotFoundException(dto.userId()));
         if (patientRepository.existsByUser_Id(user.getId())) {
@@ -45,12 +50,14 @@ public class PatientService {
 
     @Transactional
     public void deletePatientByEmail(String email) {
+        log.info("Deleting patient profile");
         Patient patient = getPatientByEmail(email);
         patientRepository.delete(patient);
     }
 
     @Transactional
     public Patient updatePatientByEmail(String email, UpdatePatientDto dto) {
+        log.info("Updating patient details");
         Patient patient = getPatientByEmail(email);
         patient.update(dto);
         return patientRepository.save(patient);
@@ -58,6 +65,7 @@ public class PatientService {
 
     @Transactional
     public void changePassword(String email, ChangePasswordCommand command) {
+        log.info("Processing patient password change");
         User user = getPatientByEmail(email).getUser();
         if (!user.getPassword().equals(command.currentPassword())) {
             throw new InvalidCurrentPasswordException();

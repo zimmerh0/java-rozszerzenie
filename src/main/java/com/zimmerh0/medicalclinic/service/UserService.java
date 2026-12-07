@@ -9,6 +9,7 @@ import com.zimmerh0.medicalclinic.repository.PatientRepository;
 import com.zimmerh0.medicalclinic.repository.UserRepository;
 import com.zimmerh0.medicalclinic.user.User;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -25,16 +27,19 @@ public class UserService {
     private final DoctorRepository doctorRepository;
 
     public Page<User> getAllUsers(Pageable pageable) {
+        log.debug("Fetching users: {}", pageable);
         return userRepository.findAll(pageable);
     }
 
     public User getUserById(Long id) {
+        log.debug("Fetching user with ID {}", id);
         return userRepository.findById(id)
                 .orElseThrow(() -> new UserNotFoundException(id));
     }
 
     @Transactional
     public User addUser(CreateUserCommand command) {
+        log.info("Creating user");
         validateEmailAvailable(command.email());
         User user = new User(command.email(), command.password());
         return userRepository.save(user);
@@ -42,6 +47,7 @@ public class UserService {
 
     @Transactional
     public User updateUserById(Long id, UpdateUserCommand command) {
+        log.info("Updating user with ID {}", id);
         User user = getUserById(id);
         if (!user.getEmail().equals(command.email())) {
             validateEmailAvailable(command.email());
@@ -52,6 +58,7 @@ public class UserService {
 
     @Transactional
     public void deleteUserById(Long id) {
+        log.info("Deleting user with ID {}", id);
         User user = getUserById(id);
         if (patientRepository.existsByUser_Id(id) || doctorRepository.existsByUserId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "User has a patient or doctor profile");

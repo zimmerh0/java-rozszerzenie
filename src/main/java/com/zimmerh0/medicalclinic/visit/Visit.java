@@ -22,12 +22,12 @@ public class Visit {
     private Long id;
 
     @NonNull
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, cascade = {}, optional = false)
     @JoinColumn(name = "doctor_id", nullable = false)
     private Doctor doctor;
 
     @NonNull
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, cascade = {}, optional = false)
     @JoinColumn(name = "facility_id", nullable = false)
     private Facility facility;
 
@@ -39,7 +39,7 @@ public class Visit {
     @Column(name = "end_date", nullable = false)
     private LocalDateTime endDate;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, cascade = {})
     @JoinColumn(name = "patient_id")
     private Patient patient;
 }

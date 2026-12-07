@@ -21,7 +21,7 @@ public class Doctor {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(optional = false)
+    @OneToOne(fetch = FetchType.LAZY, cascade = {}, optional = false)
     @JoinColumn(name = "user_id", nullable = false, unique = true)
     private User user;
 
@@ -29,7 +29,7 @@ public class Doctor {
     private String lastName;
     private String specialization;
 
-    @ManyToMany
+    @ManyToMany(fetch = FetchType.LAZY, cascade = {})
     @JoinTable(name = "doctor_facilities", joinColumns = @JoinColumn(name = "doctor_id"),
             inverseJoinColumns = @JoinColumn(name = "facility_id"))
     private Set<Facility> facilities = new HashSet<>();
