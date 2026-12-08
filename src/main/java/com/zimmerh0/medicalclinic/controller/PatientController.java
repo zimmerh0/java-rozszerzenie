@@ -1,16 +1,24 @@
 package com.zimmerh0.medicalclinic.controller;
 
-import com.zimmerh0.medicalclinic.dto.ChangePasswordCommand;
-import com.zimmerh0.medicalclinic.dto.CreatePatientDto;
-import com.zimmerh0.medicalclinic.dto.PatientDto;
-import com.zimmerh0.medicalclinic.dto.PatientMapper;
-import com.zimmerh0.medicalclinic.dto.UpdatePatientDto;
+import com.zimmerh0.medicalclinic.dto.PageDto;
+import com.zimmerh0.medicalclinic.dto.patient.ChangePasswordCommand;
+import com.zimmerh0.medicalclinic.dto.patient.CreatePatientDto;
+import com.zimmerh0.medicalclinic.dto.patient.PatientDto;
+import com.zimmerh0.medicalclinic.dto.patient.PatientMapper;
+import com.zimmerh0.medicalclinic.dto.patient.UpdatePatientDto;
 import com.zimmerh0.medicalclinic.patient.Patient;
-import com.zimmerh0.medicalclinic.service.ChangePasswordResult;
 import com.zimmerh0.medicalclinic.service.PatientService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,68 +26,67 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
+@Tag(name = "Patients", description = "Manage patients and change passwords")
 @RestController
 @RequestMapping("/api/patients")
 @RequiredArgsConstructor
 public class PatientController {
+
+    private static final String DEFAULT_SORT_PROPERTY = "id";
     private final PatientService patientService;
     private final PatientMapper patientMapper;
 
+    @Operation(summary = "Get a page of patients")
     @GetMapping
-    public List<PatientDto> getPatients() {
-        return patientService.getAllPatients().stream()
-                .map(patientMapper::toDto)
-                .toList();
+    public PageDto<PatientDto> getPatients(
+            @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
+            @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(DEFAULT_SORT_PROPERTY).ascending());
+        Page<PatientDto> result = patientService.getAllPatients(pageable)
+                .map(patientMapper::toDto);
+        return PageDto.from(result);
     }
 
+    @Operation(summary = "Get a patient by email")
     @GetMapping("/{email}")
-    public ResponseEntity<PatientDto> getPatient(@PathVariable String email) {
+    public PatientDto getPatient(@PathVariable String email) {
         Patient patient = patientService.getPatientByEmail(email);
-        return ResponseEntity.ok(patientMapper.toDto(patient));
+        return patientMapper.toDto(patient);
     }
 
+    @Operation(summary = "Create a patient linked to an existing user")
     @PostMapping
-    public ResponseEntity<PatientDto> createPatient(@RequestBody CreatePatientDto createPatientDto) {
-        if (createPatientDto.email() == null || createPatientDto.email().isBlank()) {
-            return ResponseEntity.badRequest().build();
-        }
+    @ResponseStatus(HttpStatus.CREATED)
+    public PatientDto createPatient(@Valid @RequestBody CreatePatientDto createPatientDto) {
         Patient patient = patientService.addPatient(createPatientDto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(patientMapper.toDto(patient));
+        return patientMapper.toDto(patient);
     }
 
+    @Operation(summary = "Delete a patient")
     @DeleteMapping("/{email}")
-    public ResponseEntity<Void> deletePatient(@PathVariable String email) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePatient(@PathVariable String email) {
         patientService.deletePatientByEmail(email);
-        return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Update patient details")
     @PutMapping("/{email}")
-    public ResponseEntity<PatientDto> updatePatient(
+    public PatientDto updatePatient(
             @PathVariable String email,
-            @RequestBody UpdatePatientDto updatePatientDto) {
+            @Valid @RequestBody UpdatePatientDto updatePatientDto) {
         Patient updatedPatient = patientService.updatePatientByEmail(email, updatePatientDto);
-        return ResponseEntity.ok(patientMapper.toDto(updatedPatient));
+        return patientMapper.toDto(updatedPatient);
     }
 
+    @Operation(summary = "Change patient password")
     @PutMapping("/{email}/password")
-    public ResponseEntity<Void> changePassword(
-            @PathVariable String email,
-            @RequestBody ChangePasswordCommand command) {
-        if (command.currentPassword() == null
-                || command.newPassword() == null
-                || command.newPassword().isBlank()) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        ChangePasswordResult result = patientService.changePassword(email, command);
-        return switch (result) {
-            case PATIENT_NOT_FOUND -> ResponseEntity.notFound().build();
-            case WRONG_PASSWORD -> ResponseEntity.badRequest().build();
-            case CHANGED -> ResponseEntity.noContent().build();
-        };
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@PathVariable String email, @Valid @RequestBody ChangePasswordCommand command) {
+        patientService.changePassword(email, command);
     }
 }
