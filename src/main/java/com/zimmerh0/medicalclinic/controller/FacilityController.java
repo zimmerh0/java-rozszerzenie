@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class FacilityController {
 
+    private static final String DEFAULT_SORT_PROPERTY = "name";
+
     private final FacilityService facilityService;
     private final FacilityMapper facilityMapper;
 
@@ -34,7 +36,7 @@ public class FacilityController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("name").ascending());
+        Pageable pageable = PageRequest.of(page, size, Sort.by(DEFAULT_SORT_PROPERTY).ascending());
         Page<FacilityDto> facilities = facilityService.getAllFacilities(pageable)
                 .map(facilityMapper::toDto);
         return PageDto.from(facilities);

@@ -45,7 +45,9 @@ public class PatientService {
         if (patientRepository.existsByUser_Id(user.getId())) {
             throw new PatientAlreadyExistsException(user.getEmail());
         }
-        return patientRepository.save(Patient.from(dto, user));
+        Patient patient = patientRepository.save(Patient.from(dto, user));
+        log.info("Created patient with ID {}", patient.getId());
+        return patient;
     }
 
     @Transactional
@@ -53,6 +55,7 @@ public class PatientService {
         log.info("Deleting patient profile");
         Patient patient = getPatientByEmail(email);
         patientRepository.delete(patient);
+        log.info("Deleted patient with ID {}", patient.getId());
     }
 
     @Transactional
@@ -60,7 +63,9 @@ public class PatientService {
         log.info("Updating patient details");
         Patient patient = getPatientByEmail(email);
         patient.update(dto);
-        return patientRepository.save(patient);
+        Patient updatedPatient = patientRepository.save(patient);
+        log.info("Updated patient with ID {}", updatedPatient.getId());
+        return updatedPatient;
     }
 
     @Transactional
@@ -72,5 +77,6 @@ public class PatientService {
         }
         user.changePassword(command.newPassword());
         userRepository.save(user);
+        log.info("Changed password for user with ID {}", user.getId());
     }
 }

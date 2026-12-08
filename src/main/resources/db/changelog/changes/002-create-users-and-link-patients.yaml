@@ -13,14 +13,12 @@ databaseChangeLog:
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: email
                   type: VARCHAR(255)
                   constraints:
                     nullable: false
                     unique: true
-
               - column:
                   name: password
                   type: VARCHAR(255)

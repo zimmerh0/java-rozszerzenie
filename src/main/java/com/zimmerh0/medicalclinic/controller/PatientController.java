@@ -35,6 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/patients")
 @RequiredArgsConstructor
 public class PatientController {
+
+    private static final String DEFAULT_SORT_PROPERTY = "id";
     private final PatientService patientService;
     private final PatientMapper patientMapper;
 
@@ -44,7 +46,7 @@ public class PatientController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("id").ascending());
+        Pageable pageable = PageRequest.of(page, size, Sort.by(DEFAULT_SORT_PROPERTY).ascending());
         Page<PatientDto> result = patientService.getAllPatients(pageable)
                 .map(patientMapper::toDto);
         return PageDto.from(result);

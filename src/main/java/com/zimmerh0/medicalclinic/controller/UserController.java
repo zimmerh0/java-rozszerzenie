@@ -35,6 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class UserController {
 
+    private static final String DEFAULT_SORT_PROPERTY = "id";
+
     private final UserService userService;
     private final UserMapper userMapper;
 
@@ -44,7 +46,7 @@ public class UserController {
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("id").ascending());
+        Pageable pageable = PageRequest.of(page, size, Sort.by(DEFAULT_SORT_PROPERTY).ascending());
         Page<UserDto> result = userService.getAllUsers(pageable)
                 .map(userMapper::toDto);
         return PageDto.from(result);

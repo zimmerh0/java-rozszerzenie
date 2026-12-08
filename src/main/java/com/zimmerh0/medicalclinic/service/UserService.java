@@ -42,7 +42,9 @@ public class UserService {
         log.info("Creating user");
         validateEmailAvailable(command.email());
         User user = new User(command.email(), command.password());
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+        log.info("Created user with ID {}", savedUser.getId());
+        return savedUser;
     }
 
     @Transactional
@@ -53,7 +55,9 @@ public class UserService {
             validateEmailAvailable(command.email());
         }
         user.update(command);
-        return userRepository.save(user);
+        User updatedUser = userRepository.save(user);
+        log.info("Updated user with ID {}", updatedUser.getId());
+        return updatedUser;
     }
 
     @Transactional
@@ -64,6 +68,7 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "User has a patient or doctor profile");
         }
         userRepository.delete(user);
+        log.info("Deleted user with ID {}", id);
     }
 
     private void validateEmailAvailable(String email) {

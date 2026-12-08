@@ -13,23 +13,18 @@ databaseChangeLog:
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: id_card_no
                   type: VARCHAR(255)
-
               - column:
                   name: first_name
                   type: VARCHAR(255)
-
               - column:
                   name: last_name
                   type: VARCHAR(255)
-
               - column:
                   name: phone_number
                   type: VARCHAR(255)
-
               - column:
                   name: birthday
                   type: DATE

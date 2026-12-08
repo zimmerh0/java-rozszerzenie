@@ -13,33 +13,24 @@ databaseChangeLog:
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: user_id
                   type: BIGINT
                   constraints:
                     nullable: false
                     unique: true
-
+                    foreignKeyName: fk_doctors_user
+                    referencedTableName: users
+                    referencedColumnNames: id
               - column:
                   name: first_name
                   type: VARCHAR(255)
-
               - column:
                   name: last_name
                   type: VARCHAR(255)
-
               - column:
                   name: specialization
                   type: VARCHAR(255)
-
-        - addForeignKeyConstraint:
-            baseTableName: doctors
-            baseColumnNames: user_id
-            referencedTableName: users
-            referencedColumnNames: id
-            constraintName: fk_doctors_user
-
   - changeSet:
       id: 005-create-facilities
       author: zimmerh0
@@ -54,34 +45,24 @@ databaseChangeLog:
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: name
                   type: VARCHAR(255)
                   constraints:
                     nullable: false
                     unique: true
-
               - column:
                   name: city
                   type: VARCHAR(255)
-
               - column:
                   name: postal_code
                   type: VARCHAR(255)
-
               - column:
                   name: street
                   type: VARCHAR(255)
-
               - column:
                   name: building_number
                   type: VARCHAR(255)
-
-  - changeSet:
-      id: 006-create-doctor-facilities
-      author: zimmerh0
-      changes:
         - createTable:
             tableName: doctor_facilities
             columns:
@@ -90,32 +71,27 @@ databaseChangeLog:
                   type: BIGINT
                   constraints:
                     nullable: false
-
               - column:
                   name: facility_id
                   type: BIGINT
                   constraints:
                     nullable: false
-
         - addPrimaryKey:
             tableName: doctor_facilities
             columnNames: doctor_id, facility_id
             constraintName: pk_doctor_facilities
-
         - addForeignKeyConstraint:
             baseTableName: doctor_facilities
             baseColumnNames: doctor_id
             referencedTableName: doctors
             referencedColumnNames: id
             constraintName: fk_doctor_facilities_doctor
-
         - addForeignKeyConstraint:
             baseTableName: doctor_facilities
             baseColumnNames: facility_id
             referencedTableName: facilities
             referencedColumnNames: id
             constraintName: fk_doctor_facilities_facility
-
   - changeSet:
       id: 007-create-visits
       author: zimmerh0
@@ -130,54 +106,45 @@ databaseChangeLog:
                   constraints:
                     primaryKey: true
                     nullable: false
-
               - column:
                   name: doctor_id
                   type: BIGINT
                   constraints:
                     nullable: false
-
               - column:
                   name: facility_id
                   type: BIGINT
                   constraints:
                     nullable: false
-
               - column:
                   name: patient_id
                   type: BIGINT
-
               - column:
                   name: start_date
                   type: TIMESTAMP(6)
                   constraints:
                     nullable: false
-
               - column:
                   name: end_date
                   type: TIMESTAMP(6)
                   constraints:
                     nullable: false
-
         - addUniqueConstraint:
             tableName: visits
             columnNames: doctor_id, start_date
             constraintName: uk_visits_doctor_start
-
         - addForeignKeyConstraint:
             baseTableName: visits
             baseColumnNames: doctor_id
             referencedTableName: doctors
             referencedColumnNames: id
             constraintName: fk_visits_doctor
-
         - addForeignKeyConstraint:
             baseTableName: visits
             baseColumnNames: facility_id
             referencedTableName: facilities
             referencedColumnNames: id
             constraintName: fk_visits_facility
-
         - addForeignKeyConstraint:
             baseTableName: visits
             baseColumnNames: patient_id

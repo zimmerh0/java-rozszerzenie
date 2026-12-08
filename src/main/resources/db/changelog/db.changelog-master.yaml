@@ -1,12 +1,4 @@
 databaseChangeLog:
-  - include:
-      file: 001-create-patients.yaml
-      relativeToChangelogFile: true
-
-  - include:
-      file: 002-create-users-and-link-patients.yaml
-      relativeToChangelogFile: true
-
-  - include:
-      file: 003-create-other-tables.yaml
+  - includeAll:
+      path: changes
       relativeToChangelogFile: true
